@@ -183,6 +183,11 @@ bool startRtosTasks()
         return false;
     }
 
+    // A missing MPU must not prevent BLE or the UI tasks from starting. When
+    // hardware initialization succeeded, keep the existing data-ready path.
+    if (!sensorManager.isHardwareInitialized())
+        return true;
+
     attachMpu6050Interrupt();
 
     if (!sensorManager.enableDataReadyInterrupt())

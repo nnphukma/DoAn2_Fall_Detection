@@ -27,22 +27,15 @@ void setup()
     Serial.println("       ESP32-C3 + MPU6050");
     Serial.println("========================================");
 
-    Serial.println("[INIT] Initializing MPU6050...");
+    Serial.println("[INIT] Initializing MPU6050 hardware...");
 
     if (!sensorManager.begin())
     {
-        Serial.println("[ERROR] MPU6050 initialization failed!");
-        Serial.println("[ERROR] Check I2C or gyro calibration.");
-        Serial.println("[INFO] Keep device stationary during startup.");
-
-        while (true)
-        {
-            delay(1000);
-        }
+        Serial.println("[ERROR] MPU6050 hardware initialization failed.");
+        Serial.println("[INFO] BLE and button services will still start.");
     }
-
-    Serial.println("[OK] MPU6050 initialized.");
-    Serial.println("[OK] Gyroscope calibration completed.");
+    else
+        Serial.println("[OK] MPU6050 hardware initialized; gyro calibration will run in SensorTask.");
 
     if (!beginBleDataService())
     {

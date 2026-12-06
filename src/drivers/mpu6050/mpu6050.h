@@ -59,9 +59,16 @@ class MPU6050
 public:
     explicit MPU6050(uint8_t address = 0x68, TwoWire &wire = Wire);
 
+    // Configures the device only. Gyroscope calibration is deliberately
+    // separate so application services can start before the device is still.
     bool begin();
     bool enableDataReadyInterrupt();
     bool testConnection();
+
+    void startGyroscopeCalibration();
+    // Collect one calibration sample. Call at the 100 Hz sensor cadence.
+    // Returns true only after all samples have been collected and validated.
+    bool calibrateGyroscopeStep(bool &complete);
 
     bool readRaw(Mpu6050RawData &data);
     bool readSensor(Mpu6050Data &data);
@@ -69,8 +76,6 @@ public:
 private:
     bool writeRegister(uint8_t reg, uint8_t value);
     bool readRegisters(uint8_t startReg, uint8_t *buffer, size_t length);
-
-    bool calibrateGyroscope();
 
     void updateEMA(Mpu6050Data &data);
     void updateMahony(Mpu6050Data &data, float dt);
@@ -84,6 +89,14 @@ private:
     float _gyroBiasZ_dps = 0.0f;
 
     bool _calibrated = false;
+
+    int64_t _calibrationSumX = 0;
+    int64_t _calibrationSumY = 0;
+    int64_t _calibrationSumZ = 0;
+    int64_t _calibrationSumSqX = 0;
+    int64_t _calibrationSumSqY = 0;
+    int64_t _calibrationSumSqZ = 0;
+    uint16_t _calibrationSampleCount = 0;
 
     // EMA state
     bool _emaInitialized = false;

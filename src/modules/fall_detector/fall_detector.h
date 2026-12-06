@@ -74,12 +74,22 @@ public:
         bool cancelButtonPressed
     );
 
+    // Keeps the existing debounce/SOS/cancel behavior available while the
+    // gyro is being calibrated, without evaluating a sensor sample.
+    FallDetectorResult updateButtons(
+        bool sosButtonPressed,
+        bool cancelButtonPressed,
+        uint32_t timestamp_ms
+    );
+
 private:
     static bool updateButtonDebounce(
         bool rawPressed,
         uint8_t &counter,
         bool &stableState
     );
+    FallEventType handleButtons(bool sosButtonPressed, bool cancelButtonPressed);
+    FallDetectorResult makeButtonResult(FallEventType event, uint32_t timestamp_ms) const;
 
     void resetCandidate();
     void resetToNormal();

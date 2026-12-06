@@ -279,22 +279,72 @@ FallDetectorResult FallDetector::makeResult(
     return result;
 }
 
+FallEventType FallDetector::handleButtons(
+    bool sosButtonPressed,
+    bool cancelButtonPressed)
+{
+    const bool sosEdge = updateButtonDebounce(
+        sosButtonPressed, _sosDebounceCount, _sosStable);
+    const bool cancelEdge = updateButtonDebounce(
+        cancelButtonPressed, _cancelDebounceCount, _cancelStable);
+
+    // Cancel has priority if both buttons are pressed at the same time.
+    if (cancelEdge)
+    {
+        if (_state == FallState::EVENT_CANDIDATE ||
+            _state == FallState::POSTURE_VERIFY ||
+            _state == FallState::INACTIVITY_VERIFY ||
+            _state == FallState::ALARM_COUNTDOWN ||
+            _state == FallState::FALL_CONFIRMED ||
+            _state == FallState::MANUAL_SOS)
+        {
+            resetToNormal();
+            return FallEventType::ALERT_CANCELLED;
+        }
+
+        return FallEventType::BTN_CANCEL_PRESSED;
+    }
+
+    if (sosEdge && _state != FallState::MANUAL_SOS &&
+        _state != FallState::FALL_CONFIRMED)
+    {
+        resetCandidate();
+        _state = FallState::MANUAL_SOS;
+        return FallEventType::MANUAL_SOS_TRIGGERED;
+    }
+
+    return sosEdge ? FallEventType::BTN_SOS_PRESSED : FallEventType::NONE;
+}
+
+FallDetectorResult FallDetector::makeButtonResult(
+    FallEventType event,
+    uint32_t timestamp_ms) const
+{
+    FallDetectorResult result{};
+    result.state = _state;
+    result.event = event;
+    result.timestamp_ms = timestamp_ms;
+    result.buzzerOn = _state == FallState::ALARM_COUNTDOWN ||
+        _state == FallState::FALL_CONFIRMED || _state == FallState::MANUAL_SOS;
+    result.fallLedOn = result.buzzerOn;
+    return result;
+}
+
+FallDetectorResult FallDetector::updateButtons(
+    bool sosButtonPressed,
+    bool cancelButtonPressed,
+    uint32_t timestamp_ms)
+{
+    return makeButtonResult(
+        handleButtons(sosButtonPressed, cancelButtonPressed), timestamp_ms);
+}
+
 FallDetectorResult FallDetector::update(
     const Mpu6050Data &sample,
     bool sosButtonPressed,
     bool cancelButtonPressed)
 {
     const uint32_t now = sample.timestamp_ms;
-
-    const bool sosEdge = updateButtonDebounce(
-        sosButtonPressed,
-        _sosDebounceCount,
-        _sosStable);
-
-    const bool cancelEdge = updateButtonDebounce(
-        cancelButtonPressed,
-        _cancelDebounceCount,
-        _cancelStable);
 
     float postureAngle = 0.0f;
     const bool postureValid = calculatePostureAngle(sample, postureAngle);
@@ -311,37 +361,8 @@ FallDetectorResult FallDetector::update(
 
     FallEventType event = FallEventType::NONE;
 
-    // Cancel has priority if both buttons are pressed at the same time.
-    if (cancelEdge)
-    {
-        if (_state == FallState::EVENT_CANDIDATE ||
-            _state == FallState::POSTURE_VERIFY ||
-            _state == FallState::INACTIVITY_VERIFY ||
-            _state == FallState::ALARM_COUNTDOWN ||
-            _state == FallState::FALL_CONFIRMED ||
-            _state == FallState::MANUAL_SOS)
-        {
-            resetToNormal();
-            event = FallEventType::ALERT_CANCELLED;
-        }
-        else
-        {
-            event = FallEventType::BTN_CANCEL_PRESSED;
-        }
-    }
-    else if (sosEdge &&
-             _state != FallState::MANUAL_SOS &&
-             _state != FallState::FALL_CONFIRMED)
-    {
-        resetCandidate();
-        _state = FallState::MANUAL_SOS;
-        event = FallEventType::MANUAL_SOS_TRIGGERED;
-    }
-    else if (sosEdge)
-    {
-        event = FallEventType::BTN_SOS_PRESSED;
-    }
-    else
+    event = handleButtons(sosButtonPressed, cancelButtonPressed);
+    if (event == FallEventType::NONE)
     {
         switch (_state)
         {

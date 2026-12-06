@@ -23,8 +23,6 @@ namespace
 
     // Gyroscope calibration
     constexpr uint16_t CALIBRATION_SAMPLES = 300;
-    constexpr uint16_t CALIBRATION_DELAY_MS = 10;
-
     constexpr float MAX_GYRO_STDDEV_RAW = 300.0f;
 
     // EMA configuration
@@ -103,10 +101,6 @@ bool MPU6050::begin()
     if (!testConnection())
         return false;
 
-    // Calibrate gyroscope while stationary.
-    if (!calibrateGyroscope())
-        return false;
-
     return true;
 }
 
@@ -164,49 +158,58 @@ bool MPU6050::readRaw(Mpu6050RawData &data)
 // Gyroscope calibration
 // =====================================================
 
-bool MPU6050::calibrateGyroscope()
+void MPU6050::startGyroscopeCalibration()
 {
-    int64_t sumX = 0;
-    int64_t sumY = 0;
-    int64_t sumZ = 0;
-
-    int64_t sumSqX = 0;
-    int64_t sumSqY = 0;
-    int64_t sumSqZ = 0;
-
-    Mpu6050RawData raw{};
-
     _gyroBiasX_dps = 0.0f;
     _gyroBiasY_dps = 0.0f;
     _gyroBiasZ_dps = 0.0f;
-
     _calibrated = false;
 
-    for (uint16_t i = 0; i < CALIBRATION_SAMPLES; i++)
+    _calibrationSumX = 0;
+    _calibrationSumY = 0;
+    _calibrationSumZ = 0;
+    _calibrationSumSqX = 0;
+    _calibrationSumSqY = 0;
+    _calibrationSumSqZ = 0;
+    _calibrationSampleCount = 0;
+}
+
+bool MPU6050::calibrateGyroscopeStep(bool &complete)
+{
+    complete = false;
+
+    Mpu6050RawData raw{};
+    if (!readRaw(raw))
     {
-        if (!readRaw(raw))
-            return false;
-
-        sumX += raw.gyroX;
-        sumY += raw.gyroY;
-        sumZ += raw.gyroZ;
-
-        sumSqX += static_cast<int64_t>(raw.gyroX) * raw.gyroX;
-        sumSqY += static_cast<int64_t>(raw.gyroY) * raw.gyroY;
-        sumSqZ += static_cast<int64_t>(raw.gyroZ) * raw.gyroZ;
-
-        delay(CALIBRATION_DELAY_MS);
+        // Treat an I2C read error as a failed attempt so SensorManager can
+        // return to CALIBRATION_FAILED and retry instead of waiting forever.
+        complete = true;
+        return false;
     }
+
+    _calibrationSumX += raw.gyroX;
+    _calibrationSumY += raw.gyroY;
+    _calibrationSumZ += raw.gyroZ;
+
+    _calibrationSumSqX += static_cast<int64_t>(raw.gyroX) * raw.gyroX;
+    _calibrationSumSqY += static_cast<int64_t>(raw.gyroY) * raw.gyroY;
+    _calibrationSumSqZ += static_cast<int64_t>(raw.gyroZ) * raw.gyroZ;
+
+    ++_calibrationSampleCount;
+    if (_calibrationSampleCount < CALIBRATION_SAMPLES)
+        return false;
+
+    complete = true;
 
     const float count = static_cast<float>(CALIBRATION_SAMPLES);
 
-    const float meanX = sumX / count;
-    const float meanY = sumY / count;
-    const float meanZ = sumZ / count;
+    const float meanX = _calibrationSumX / count;
+    const float meanY = _calibrationSumY / count;
+    const float meanZ = _calibrationSumZ / count;
 
-    const float varianceX = (sumSqX / count) - (meanX * meanX);
-    const float varianceY = (sumSqY / count) - (meanY * meanY);
-    const float varianceZ = (sumSqZ / count) - (meanZ * meanZ);
+    const float varianceX = (_calibrationSumSqX / count) - (meanX * meanX);
+    const float varianceY = (_calibrationSumSqY / count) - (meanY * meanY);
+    const float varianceZ = (_calibrationSumSqZ / count) - (meanZ * meanZ);
 
     const float stdX = sqrtf(fmaxf(varianceX, 0.0f));
     const float stdY = sqrtf(fmaxf(varianceY, 0.0f));

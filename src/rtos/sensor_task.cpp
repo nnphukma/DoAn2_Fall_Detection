@@ -13,18 +13,41 @@ void sensorTask(void *parameter)
 
     for (;;)
     {
-        // Wait for MPU6050 Data Ready interrupt.
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        // The finite timeout preserves 100 Hz button debounce/calibration
+        // supervision even if the MPU interrupt is temporarily absent.
+        const bool dataReady = ulTaskNotifyTake(
+            pdTRUE,
+            pdMS_TO_TICKS(Config::SENSOR_PERIOD_MS)) > 0;
+
+        // Read buttons: active LOW.
+        const bool sosPressed = digitalRead(Config::BTN_SOS_PIN) == LOW;
+        const bool cancelPressed = digitalRead(Config::BTN_CANCEL_PIN) == LOW;
+
+        const bool wasSensorReady = sensorManager.isReady();
+        sensorManager.serviceCalibration(dataReady);
+
+        if (!wasSensorReady)
+        {
+            // Do not run the fall-detection algorithm until gyro bias is
+            // valid. Button debounce, SOS, and cancellation stay active.
+            const FallDetectorResult result = fallDetector.updateButtons(
+                sosPressed, cancelPressed, millis());
+
+            digitalWrite(Config::BUZZER_PIN, result.buzzerOn ? HIGH : LOW);
+            digitalWrite(Config::FALL_LED_PIN, result.fallLedOn ? HIGH : LOW);
+
+            if (result.event != FallEventType::NONE)
+                xQueueSend(getFallEventQueue(), &result, 0);
+
+            continue;
+        }
+
+        // The normal sampling pipeline remains interrupt paced at 100 Hz.
+        if (!dataReady)
+            continue;
 
         if (!sensorManager.update(sample))
             continue;
-
-        // Read buttons: active LOW.
-        const bool sosPressed =
-            digitalRead(Config::BTN_SOS_PIN) == LOW;
-
-        const bool cancelPressed =
-            digitalRead(Config::BTN_CANCEL_PIN) == LOW;
 
         // Run fall detection and button debounce.
         FallDetectorResult result = fallDetector.update(
