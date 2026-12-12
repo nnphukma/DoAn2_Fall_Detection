@@ -1,5 +1,6 @@
 #include "task_manager.h"
 #include "sensor_manager.h"
+#include "ble_data_service.h"
 #include "config.h"
 
 extern SensorManager sensorManager;
@@ -77,12 +78,15 @@ void sensorTask(void *parameter)
             );
         }
 
-        // Preserve existing sensor logging.
-        xQueueSend(
-            getSensorQueue(),
-            &sample,
-            0
-        );
+        // Preserve Serial CSV logging when no BLE client is connected.
+        if (!Config::SUPPRESS_SERIAL_CSV_DURING_BLE || !bleClientSubscribed())
+        {
+            xQueueSend(
+                getSensorQueue(),
+                &sample,
+                0
+            );
+        }
 
         // Copy telemetry only; never wait for BLE from SensorTask.
         queueBleLogSample(sample, result);

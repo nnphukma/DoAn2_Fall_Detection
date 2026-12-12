@@ -116,7 +116,7 @@ bool startRtosTasks()
         "ProcessingTask",
         4096,
         nullptr,
-        2,
+        1,
         &processingTaskHandle
     );
 
@@ -138,7 +138,7 @@ bool startRtosTasks()
         "BleTask",
         4096,
         nullptr,
-        1,
+        2,
         &bleTaskHandle
     );
 

@@ -5,7 +5,7 @@
 namespace
 {
     // Candidate trigger thresholds.
-    // The accelerometer must be configured for +/-4g in mpu6050.cpp.
+    // The accelerometer is configured for +/-8g in mpu6050.cpp.
     constexpr float FREE_FALL_THRESHOLD_G = 0.55f;
     constexpr uint32_t FREE_FALL_MIN_DURATION_MS = 80;
 

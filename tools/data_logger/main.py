@@ -13,7 +13,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from bleak import BleakClient, BleakScanner
-from protocol import CSV_COLUMNS, Reassembler, decode_packet
+from protocol import CSV_COLUMNS, VERSION, Reassembler, decode_packet
 
 DEVICE_NAME = "FallDetector_ESP32C3"
 SERVICE_UUID = "7c4c1000-8a3f-4c7d-a1f5-9b7f0c000001"
@@ -122,13 +122,13 @@ class App(ttk.Frame):
         if not self.connected: return messagebox.showwarning("Not connected", "Connect to the ESP32-C3 before recording.")
         self.path.mkdir(parents=True, exist_ok=True); self.output = self._target()
         self.csv_file = self.output.open("w", newline="", encoding="utf-8"); self.writer = csv.DictWriter(self.csv_file, fieldnames=CSV_COLUMNS); self.writer.writeheader()
-        self.recording = True; self.connection_lost = False; self.start_time = time.monotonic(); self.start_wall = datetime.now(); self.samples = self.missing = 0; self.last_sequence = None
+        self.recording = True; self.connection_lost = False; self.start_time = time.monotonic(); self.start_wall = datetime.now(); self.samples = self.missing = 0; self.last_sequence = None; self.rate_window = []
         self.status.set("Recording")
     def stop_recording(self, lost=False):
         if not self.recording: return
         self.recording = False; self.connection_lost |= lost; self.csv_file.flush(); self.csv_file.close()
         duration = time.monotonic() - self.start_time; loss = self.missing / (self.samples + self.missing) * 100 if self.samples + self.missing else 0
-        metadata = {"recording_start_local": self.start_wall.isoformat(), "recording_stop_local": datetime.now().isoformat(), "recording_duration_s": duration, "device_name": DEVICE_NAME, "protocol_version": 1, "expected_sample_rate_hz": 100, "received_samples": self.samples, "missing_packets": self.missing, "packet_loss_percent": loss, "connection_interrupted": self.connection_lost}
+        metadata = {"recording_start_local": self.start_wall.isoformat(), "recording_stop_local": datetime.now().isoformat(), "recording_duration_s": duration, "device_name": DEVICE_NAME, "protocol_version": VERSION, "expected_sample_rate_hz": 100, "received_samples": self.samples, "missing_packets": self.missing, "packet_loss_percent": loss, "connection_interrupted": self.connection_lost}
         self.output.with_name(self.output.stem + "_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
         self.status.set("Connection lost" if lost else "Connected")
         messagebox.showinfo("Recording summary", f"Saved: {self.output}\nDuration: {duration:.1f} s\nSamples: {self.samples}\nMissing: {self.missing} ({loss:.2f}%)")

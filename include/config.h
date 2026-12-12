@@ -24,7 +24,11 @@ namespace Config
     constexpr uint8_t SENSOR_QUEUE_LENGTH = 20;
     constexpr uint8_t FALL_EVENT_QUEUE_LENGTH = 8;
     // Bounded telemetry queue. SensorTask must never wait for BLE.
-    constexpr uint8_t BLE_QUEUE_LENGTH = 32;
+    constexpr uint8_t BLE_QUEUE_LENGTH = 64;
+
+    // Pause 100 Hz Serial CSV output while a BLE logger is connected to avoid
+    // starving BLE notifications on the single-core ESP32-C3.
+    constexpr bool SUPPRESS_SERIAL_CSV_DURING_BLE = true;
 
     // User interface GPIO
     constexpr uint8_t BTN_SOS_PIN = 4;       // Active LOW, INPUT_PULLUP

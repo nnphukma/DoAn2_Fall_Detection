@@ -17,13 +17,13 @@ namespace
     constexpr uint8_t REG_PWR_MGMT_1 = 0x6B;
     constexpr uint8_t REG_WHO_AM_I   = 0x75;
 
-    // Sensor configuration
-    constexpr float ACCEL_SCALE = 8192.0f;
-    constexpr float GYRO_SCALE  = 131.0f;
+    // Sensor configuration (+/-8g accelerometer, +/-1000 dps gyroscope)
+    constexpr float ACCEL_SCALE = 4096.0f;
+    constexpr float GYRO_SCALE  = 32.8f;
 
     // Gyroscope calibration
     constexpr uint16_t CALIBRATION_SAMPLES = 300;
-    constexpr float MAX_GYRO_STDDEV_RAW = 300.0f;
+    constexpr float MAX_GYRO_STDDEV_DPS = 2.5f;
 
     // EMA configuration
     // Sampling frequency: 100 Hz
@@ -84,12 +84,12 @@ bool MPU6050::begin()
     if (!writeRegister(REG_SMPLRT_DIV, 0x09))
         return false;
 
-    // Accelerometer: +/-2g.
-    if (!writeRegister(REG_ACCEL_CONFIG, 0x08))
+    // Accelerometer: +/-8g (AFS_SEL = 2).
+    if (!writeRegister(REG_ACCEL_CONFIG, 0x10))
         return false;
 
-    // Gyroscope: +/-250 dps.
-    if (!writeRegister(REG_GYRO_CONFIG, 0x00))
+    // Gyroscope: +/-1000 dps (FS_SEL = 2).
+    if (!writeRegister(REG_GYRO_CONFIG, 0x10))
         return false;
 
     // INT configuration:
@@ -211,13 +211,13 @@ bool MPU6050::calibrateGyroscopeStep(bool &complete)
     const float varianceY = (_calibrationSumSqY / count) - (meanY * meanY);
     const float varianceZ = (_calibrationSumSqZ / count) - (meanZ * meanZ);
 
-    const float stdX = sqrtf(fmaxf(varianceX, 0.0f));
-    const float stdY = sqrtf(fmaxf(varianceY, 0.0f));
-    const float stdZ = sqrtf(fmaxf(varianceZ, 0.0f));
+    const float stdX_dps = sqrtf(fmaxf(varianceX, 0.0f)) / GYRO_SCALE;
+    const float stdY_dps = sqrtf(fmaxf(varianceY, 0.0f)) / GYRO_SCALE;
+    const float stdZ_dps = sqrtf(fmaxf(varianceZ, 0.0f)) / GYRO_SCALE;
 
-    if (stdX > MAX_GYRO_STDDEV_RAW ||
-        stdY > MAX_GYRO_STDDEV_RAW ||
-        stdZ > MAX_GYRO_STDDEV_RAW)
+    if (stdX_dps > MAX_GYRO_STDDEV_DPS ||
+        stdY_dps > MAX_GYRO_STDDEV_DPS ||
+        stdZ_dps > MAX_GYRO_STDDEV_DPS)
     {
         return false;
     }
